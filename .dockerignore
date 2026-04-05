@@ -1,0 +1,8 @@
+bot
+config.yaml
+.idea/
+.claude/
+.git/
+TODO.md
+CLAUDE.md
+sources.txt

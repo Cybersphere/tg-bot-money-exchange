@@ -1,0 +1,11 @@
+# Binary
+bot
+
+# Config with secrets
+config.yaml
+
+# IDE
+.idea/
+
+# Claude Code local settings
+.claude/
