@@ -9,3 +9,5 @@ config.yaml
 
 # Claude Code local settings
 .claude/
+
+.DS_Store
