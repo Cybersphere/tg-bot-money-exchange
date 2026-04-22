@@ -4,67 +4,73 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Aggregator of RUB→THB exchange rates in Thailand. Scrapes rates from 7 exchangers and displays a summary on a web page + (planned) posts to a Telegram channel.
+Aggregator of RUB→THB exchange rates in Thailand. Scrapes rates from 7 exchangers, displays a summary on a web page and posts to Telegram channel `@rubThbRates`.
 
 ## Commands
 
 ```bash
-go build ./cmd/bot/     # build
-go run ./cmd/bot/       # run (web on :8080, cron on schedule)
-go test ./...           # tests
+bun install              # install deps
+bun run src/index.ts     # run (web + cron)
+bun test                 # tests
+bun run build            # compile single binary ./bot via `bun build --compile`
 ```
 
 There is a `/run` skill for quick launch.
 
 ## Stack
 
-Go 1.26 + goquery (HTML parsing) + robfig/cron (scheduling). No frameworks — standard net/http for web server and Telegram Bot API.
+Bun + TypeScript (strict) + grammy (Telegram) + Hono (web) + croner (schedule) + zod (config). Built-in `fetch` for HTTP, regex for HTML parsing — no cheerio.
 
 ## Architecture
 
 ```
-cmd/bot/main.go                  — entrypoint: assembles scrapers, starts cron + web server
-internal/
-  config/config.go               — loads config.yaml
-  scraper/
-    scraper.go                   — Scraper interface, Rate struct, FetchAll()
-    bereza.go                    — JSON API: exchangerates-production.up.railway.app
-    ex24.go                      — regex on RSC payload in HTML ("rate":X,"from":"RUB")
-    arbi.go                      — regex on JSON in HTML ("exchange_rate":X ... "pair":"RUBTHB")
-    theone.go                    — POST API: api.the-one.exchange/api/exchanger/auto-calculator-rate-site
-    grither.go                   — API returns base64-encoded JSON, find code=RUB in items
-    moneyshop.go                 — JSON API: moneyshopphuket.online/proxy.php?t={timestamp}
-    moneystation.go              — JSON API: money-station.online/api/miniapp/rates
-  formatter/formatter.go         — sorts by rate, builds text summary for Telegram
-  poster/poster.go               — sends to Telegram via Bot API (POST sendMessage)
-  web/server.go                  — HTTP server with HTML rates page
+src/
+  index.ts                     — entrypoint: loads config, starts web, runs immediately, then cron + SIGINT handler
+  config.ts                    — zod schema over process.env (TG_BOT_TOKEN, TG_CHANNEL_ID, SCHEDULE, PORT)
+  http.ts                      — fetchWithTimeout (AbortController, 15s default)
+  scrapers/
+    types.ts                   — Rate, Scraper types
+    index.ts                   — allScrapers list + fetchAll via Promise.allSettled (parallel)
+    bereza.ts                  — JSON API: exchangerates-production.up.railway.app
+    ex24.ts                    — regex on RSC payload in HTML ("rate":X,"from":"RUB"), invert 1/x
+    arbi.ts                    — regex on JSON in HTML ("exchange_rate":X ... "pair":"RUBTHB"), invert 1/x
+    theone.ts                  — POST API: api.the-one.exchange/api/exchanger/auto-calculator-rate-site, invert 1/x
+    grither.ts                 — API returns base64-encoded JSON; find code=RUB in items
+    moneyshop.ts               — JSON API: moneyshopphuket.online/proxy.php?t={timestamp}
+    moneystation.ts            — JSON API: money-station.online/api/miniapp/rates
+  formatter.ts                 — sorts by rate, builds HTML summary for Telegram
+  poster.ts                    — grammy Bot().api.sendMessage, parse_mode HTML
+  web/
+    server.ts                  — Hono GET /
+    template.ts                — HTML template literal
+tests/
+  fixtures/                    — saved HTML for regex parsers (ex24.html, arbi.html)
+  scrapers.test.ts             — unit tests for parseEx24Html, parseArbiHtml
 ```
 
 ## Adding a new exchanger
 
-1. Create `internal/scraper/<name>.go`
-2. Implement `Scraper` interface (`Name()` and `FetchRate()`)
-3. Register in scrapers list in `cmd/bot/main.go`
+1. Create `src/scrapers/<name>.ts`
+2. Export a `Scraper` object (`name` + `fetchRate()`)
+3. Register in `allScrapers` in `src/scrapers/index.ts`
+4. If parser is regex-based — add a fixture under `tests/fixtures/` and a test in `tests/scrapers.test.ts`
 
 ## Scraping notes
 
 - **Bereza, TheOne**: request amount is 100,000 RUB — rate depends on amount (higher amount → better rate)
-- **EX24, Arbi**: data is embedded in HTML (SSR/RSC payload), parsed with regex
-- **Grither**: API returns base64-encoded JSON
-- **MoneyShop**: `t` parameter is current timestamp in milliseconds
+- **EX24, Arbi, TheOne**: return RUB-per-THB; we invert to `1/x` to get THB-per-RUB
+- **EX24, Arbi**: data is embedded in HTML (SSR/RSC payload), parsed with regex (pure functions `parseEx24Html` / `parseArbiHtml` exported for tests)
+- **Grither**: API returns base64-encoded JSON envelope — `JSON.parse(atob(envelope.data))`, then find `item.code === 'RUB'`
+- **MoneyShop**: `t` query parameter is current timestamp in milliseconds
 - **MoneyStation**: clean REST API
 
-## Config (config.yaml)
+## Config (.env)
 
-```yaml
-bot:
-  token: ""       # BotFather token (not created yet)
-  channel_id: ""  # @username or numeric channel ID
-schedule: "0 */3 * * *"  # cron schedule
+```
+TG_BOT_TOKEN=<BotFather token, empty to skip posting>
+TG_CHANNEL_ID=<@username or numeric>
+SCHEDULE=0 */3 * * *
+PORT=8080
 ```
 
-## TODO
-
-- [ ] Create Telegram bot and connect channel posting
-- [ ] Docker for deployment
-- [ ] Add remaining exchangers from sources.txt (senateexchange.org)
+Empty `TG_BOT_TOKEN` or `TG_CHANNEL_ID` → posting is skipped (rates still scraped + shown on web).

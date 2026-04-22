@@ -1,8 +1,12 @@
-# Binary
+# Build output
 bot
+dist/
 
-# Config with secrets
-config.yaml
+# Secrets
+.env
+
+# Dependencies
+node_modules/
 
 # IDE
 .idea/

@@ -1,14 +1,15 @@
 # Build
-FROM golang:1.26-alpine AS builder
+FROM oven/bun:1.3-alpine AS builder
 WORKDIR /app
-COPY go.mod go.sum ./
-RUN go mod download
-COPY . .
-RUN CGO_ENABLED=0 go build -o bot ./cmd/bot/
+COPY package.json bun.lock* ./
+RUN bun install --frozen-lockfile --production
+COPY tsconfig.json ./
+COPY src ./src
+RUN bun build src/index.ts --compile --minify --outfile bot
 
 # Run
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata libstdc++
 WORKDIR /app
 COPY --from=builder /app/bot .
 EXPOSE 8080

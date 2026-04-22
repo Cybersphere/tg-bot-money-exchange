@@ -1,30 +1,20 @@
 # Проект: Telegram-агрегатор курсов RUB/THB в Таиланде
 
 ## Контекст
-Бот собирает курсы обмена RUB→THB с сайтов обменников и постит сводку в Telegram-канал.
+Бот собирает курсы обмена RUB→THB с сайтов обменников, показывает сводку на веб-странице и постит в Telegram-канал `@rubThbRates`.
 
-**Стек:** Go + goquery (парсинг) + Telegram Bot API (постинг) + robfig/cron (расписание) + Docker (деплой)
+**Стек:** Bun + TypeScript + grammy (Telegram) + Hono (web) + croner + zod + Docker
 
 ## Сделано
-- [x] Установить Go
-- [x] Создать Telegram-канал
-- [x] Инициализация Go-проекта
-- [x] Парсер: Bereza Exchange (API)
-- [x] Парсер: EX24 (regex HTML)
-- [x] Парсер: Arbi Exchange (regex HTML)
-- [x] Парсер: The One Exchange (POST API)
-- [x] Парсер: Grither Exchange (base64 API)
-- [x] Парсер: Money Shop Phuket (API)
-- [x] Парсер: Money Station (API)
+- [x] 7 парсеров (Bereza, EX24, Arbi, TheOne, Grither, MoneyShop, MoneyStation)
 - [x] Форматирование сводки (пример за 100 000 ₽)
 - [x] Веб-страница с курсами (:8080)
 - [x] Cron-расписание (каждые 3 часа)
-- [x] CLAUDE.md
+- [x] Постинг в Telegram (grammy)
+- [x] Dockerfile (Bun single-binary)
+- [x] Тесты парсеров на фикстурах (Ex24, Arbi)
+- [x] Миграция Go → TypeScript
 
 ## Осталось
-- [x] Создать бота через @BotFather, сохранить токен
-- [x] Добавить бота админом в канал
-- [x] Подключить постинг в Telegram
-- [x] Docker для деплоя
 - [ ] Деплой на сервер (VPS / Railway / etc.)
 - [ ] Парсер: Senate Exchange (опционально)
